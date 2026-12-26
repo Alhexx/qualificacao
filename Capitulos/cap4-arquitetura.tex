@@ -11,7 +11,7 @@ A arquitetura organiza-se em cinco camadas lógicas em torno de um núcleo semâ
 \begin{figure}[!htbp]
     \centering
 
-    \begin{minipage}{0.80\textwidth}
+    \begin{minipage}{1\textwidth}
         
         \caption{Macrocomponentes da arquitetura proposta, por camada}
         \label{fig:arquitetura}
@@ -121,12 +121,19 @@ Adota-se o Stellio \cite{stellio2025docs} com a opção \texttt{fail}. As conseq
 
 A Tabela \ref{tab:adr} reúne DA3 e DA4, e a Tabela \ref{tab:adr2}, DA5 e DA6.
 
+\begin{landscape}
+
 \begin{table}[H]
 \centering
 \caption{Decisões arquiteturais sobre a integração por assinatura e a persistência}
 \label{tab:adr}
 \scriptsize
-\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{3.1cm}XX@{}}
+\begin{tabular}{@{}
+  l
+  >{\raggedright\arraybackslash}p{7cm}
+  >{\raggedright\arraybackslash}p{7cm}
+  >{\raggedright\arraybackslash}p{5cm}
+@{}}
 \toprule
 \textbf{Código} & \textbf{Problema e decisão} & \textbf{Alternativas descartadas} & \textbf{Consequência aceita} \\
 \midrule
@@ -134,16 +141,19 @@ DA3 & Definir como os componentes de domínio tomam conhecimento das mudanças d
 \addlinespace
 DA4 & Atender consulta geoespacial sobre estado corrente e agregação sobre série histórica, de requisitos de indexação incompatíveis (RF8, RNF3). Adota-se a persistência que o próprio núcleo opera, PostgreSQL com PostGIS \cite{obe2021postgis} e TimescaleDB \cite{timescale2025docs}, escolha corroborada empiricamente \cite{john2023application,rudakov2023comparison,simanjuntak2022multiple}. A trilha de auditoria de RF9 usa uma instância própria do mesmo motor (DA7). & Persistência unificada de propósito geral, pela degradação previsível de um dos perfis; banco de séries temporais isolado, pela ausência de predicados geométricos; réplica do contexto em bases próprias dos componentes, por contrariar a fonte única de verdade; banco de documentos para a trilha, por introduzir um terceiro paradigma de persistência no capítulo em que a persistência excluiu um concorrente (DA2). & Os componentes de domínio passam a depender do desempenho de consulta do núcleo, que se torna objeto de medição no Capítulo \ref{cap:avaliacao}, e as consultas temporais custam caro em todos os brokers avaliados \cite{ntallaris2024benchmarking}. \\
 \bottomrule
-\end{tabularx}
+\end{tabular}
+\newline
 \legend{Fonte: elaborada pelo autor.}
 \end{table}
+
+\end{landscape}
 
 \begin{table}[H]
 \centering
 \caption{Decisões arquiteturais sobre o contexto derivado e a derivação da resposta}
 \label{tab:adr2}
 \scriptsize
-\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{3.1cm}XX@{}}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{5cm}XX@{}}
 \toprule
 \textbf{Código} & \textbf{Problema e decisão} & \textbf{Alternativas descartadas} & \textbf{Consequência aceita} \\
 \midrule
@@ -152,8 +162,11 @@ DA5 & Entregar o contexto derivado pelos gestores sem expor a topologia interna 
 DA6 & Derivar a resposta personalizada de forma auditável (RNF6). Adota-se, nesta etapa, motor de regras determinístico e explicável sobre o grafo semântico, exigência derivada da lacuna L4 e dos riscos de discriminação por perfil inferido \cite{fontes2024human}. & Modelo estatístico opaco, que não permitiria registrar a regra aplicada e os atributos considerados em cada decisão; arranjos híbridos \cite{lex2025hybrid} ficam como evolução posterior, sem ruptura arquitetural. & Menor capacidade de generalização para padrões não antecipados na especificação das regras. \\
 \bottomrule
 \end{tabularx}
+\newline
 \legend{Fonte: elaborada pelo autor.}
 \end{table}
+
+
 
 A consequência de DA3 merece uma explicação além da tabela. Pela assinatura, o núcleo avisa cada assinante quando um dado muda, sem que um componente precise conhecer os outros \cite{eugster2003many}. O aviso chega um instante depois da mudança, e nesse intervalo um componente pode usar um dado já desatualizado, o que a literatura chama de consistência eventual \cite{kleppmann2017designing}. O barramento interno do broker serve para guardar os eventos e escalar a ingestão; nenhum componente deste trabalho lê os tópicos dele.
 

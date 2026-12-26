@@ -28,7 +28,7 @@ Os critérios de inclusão (CI) e de exclusão (CE) da Tabela \ref{tab:criterios
 \scriptsize
 \begin{tabularx}{\textwidth}{@{}l X@{}}
 \toprule
-\textbf{Código} & \textbf{Critério} \\
+\textbf{Cód.} & \textbf{Critério} \\
 \midrule
 CI1 & Trata de arquitetura, plataforma ou \textit{middleware} para gêmeos digitais, cidades inteligentes ou espaços de dados. \\
 CI2 & Aborda interoperabilidade semântica, gestão de contexto ou modelagem de dados urbanos. \\
@@ -48,7 +48,7 @@ CE5 & Duplicata de versão anteriormente incluída (preferiu-se a versão de per
 
 \subsection{Estratégia de busca}
 
-A base primária é o Scopus, consultado por interface de programação com busca restrita ao campo \texttt{TITLE-ABS-KEY}, que compara a expressão contra título, resumo e palavras-chave do registro. Dois motivos sustentam a escolha: a cobertura e a busca restrita a campo. A cobertura contempla periódicos e anais de conferência publicados pelas organizações que concentram a produção do campo, entre elas IEEE, ACM, Springer, Elsevier e MDPI. A busca restrita a campo permite formular expressões booleanas verificáveis e recuperar todos os registros da base que as satisfazem, em lugar de uma amostra ordenada por relevância. Convém delimitar o alcance dessa afirmação: a recuperação é completa em relação à expressão, aos campos consultados e ao acervo indexado, o que não equivale a recuperar toda a literatura existente sobre o tema.
+A base primária é o Scopus, consultado por interface de programação com busca restrita ao campo \texttt{TITLE-ABS-KEY}, que compara a expressão contra título, resumo e palavras-chave do registro. Dois motivos sustentam a escolha: a cobertura e a busca restrita a campo. A cobertura contempla periódicos e anais de conferência publicados pelas organizações que concentram a produção do campo, entre elas IEEE, ACM, Springer e Elsevier. A busca restrita a campo permite formular expressões booleanas verificáveis e recuperar todos os registros da base que as satisfazem, em lugar de uma amostra ordenada por relevância. Convém delimitar o alcance dessa afirmação: a recuperação é completa em relação à expressão, aos campos consultados e ao acervo indexado, o que não equivale a recuperar toda a literatura existente sobre o tema.
 
 O OpenAlex entra como base complementar e cumpre três papéis, que convém separar porque não têm o mesmo peso. O primeiro é enriquecer os registros com palavras-chave, tópico e resumo, que a chave de acesso usada no Scopus não devolve. O segundo é recuperar pelo nome obras que a aferição da Seção \ref{sec:recobrimento} mostrou estarem fora da indexação do Scopus, caso de \citeonline{cirillo2019standard}, \citeonline{otto2019international} e \citeonline{komninos2016smart}. O terceiro é uma varredura temática por oito consultas, que devolveu 1.589 registros, 1.494 deles únicos dentro da própria base.
 
@@ -102,10 +102,7 @@ As duas medidas puxam em sentidos opostos, e é esse o ponto da calibração. Um
     \begin{minipage}{0.70\textwidth}
         \caption{Calibração do classificador de triagem}
         \label{fig:calibracao}
-        \centering
-
-        \includegraphics[width=0.80\linewidth]{Imagens/fig_calibracao.png}
-
+        \centering        \includegraphics[width=0.80\linewidth]{Imagens/fig_calibracao.png}
         \par
         \raggedright
         \legend{Fonte: elaborada pelo autor.}
@@ -145,7 +142,7 @@ Por fim, resta saber quanto desse corpus depende da varredura temática no OpenA
 \centering
 \caption{Etapas de triagem e volumes resultantes}
 \label{tab:triagem}
-\scriptsize
+\footnotesize
 \begin{tabularx}{\textwidth}{@{}X r@{}}
 \toprule
 \textbf{Etapa} & \textbf{Registros} \\
