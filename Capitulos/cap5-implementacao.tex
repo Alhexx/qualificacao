@@ -1,39 +1,291 @@
-% \chapter{Estado Atual da Implementação}
-% TODO
+\chapter{Implementação}
+\label{cap:implementacao}
 
-\chapter{Cronograma}\label{cap:cronograma}
+Este capítulo mostra como cada componente da arquitetura proposta é realizado. A estrutura espelha a do capítulo anterior: para cada componente, apresenta a tecnologia escolhida, o requisito que justifica a escolha e as alternativas que também o atenderiam. Em seguida, descreve o ambiente de implantação, o plano do primeiro ciclo de implementação e o estado de atendimento dos requisitos, e fecha com as considerações do capítulo. A estratégia adotada é a construção incremental por ciclos, na qual cada ciclo entrega um subconjunto verificável de requisitos, de modo que problemas de integração sejam isolados antes do acréscimo de complexidade. Registra-se de forma explícita que o primeiro ciclo ainda não foi executado: o que segue é escolha tecnológica, especificação de implantação e critério de aceite, não relato de resultado.
 
-O cronograma preliminar apresenta as atividades ainda previstas para este trabalho, em correspondência com os objetivos específicos e com as etapas da metodologia. A fundamentação teórica já foi desenvolvida e, por isso, não figura entre as atividades futuras; eventuais ajustes textuais poderão ocorrer durante a consolidação do mestrado. Permanecem previstas a revisão da literatura, a definição do caso de uso, a seleção das tecnologias, o projeto e a implementação da solução, o planejamento e a execução dos experimentos, e a revisão final do texto.
-\todo[inline]{Revisar e atualizar esse texto...}
+\section{Visão Geral da Implementação}
+\label{sec:impl-visao}
 
-A Tabela~\ref{tab:cronograma} apresenta uma distribuição mensal das atividades a serem desenvolvidas para a conclusão da dissertação, considerando janeiro a dezembro de 2027 como \emph{referência provisória}. O prazo definitivo ainda depende de confirmação, assim como a duração das atividades. As marcações indicam apenas uma proposta de organização e sobreposição entre as etapas, não datas acordadas com o orientador.
+A Figura \ref{fig:arquitetura-impl} repete a arquitetura da Figura \ref{fig:arquitetura} com as tecnologias adotadas em cada componente. O \textit{Context Broker} é o Stellio, que implementa o padrão NGSI-LD, e seu barramento interno, que a figura não detalha, é o Apache Kafka. Os bancos temporal, geográfico e de assinaturas, desenhados em separado por papel, ficam num mesmo PostgreSQL com as extensões TimescaleDB e PostGIS, e o serviço de identidade e autorização é o Keycloak. Cada escolha é justificada na ordem em que as decisões arquiteturais dependem umas das outras.
 
-\begin{table}[H]\centering
-\caption{Cronograma preliminar de atividades para 2027}
-\label{tab:cronograma}
-\begingroup
+\begin{figure}[!htbp]
+    \centering
+    \begin{minipage}{1\textwidth}
+        \caption{Arquitetura proposta com as tecnologias adotadas na implementação}
+        \label{fig:arquitetura-impl}
+        \centering
+        \includegraphics[width=\linewidth]{Imagens/fig_arquitetura_impl.jpg}
+        \par
+        \raggedright
+        \footnotesize
+        \legend{Fonte: elaborada pelo autor, com base em \citeonline{fiware2026catalogue} e \citeonline{conde2022modeling}.}
+    \end{minipage}
+\end{figure}
+
+\section{Modelo de Contexto: NGSI-LD}
+\label{sec:impl-modelo}
+
+DA1 exige um modelo de contexto em dados ligados, com relacionamentos navegáveis (RF5), assinatura por atributo, geografia ou relacionamento (RF4) e vocabulário extensível (RNF8). Três padrões foram considerados: o NGSI-v2, o NGSI-LD e uma API REST própria por domínio. O NGSI-v2 liga entidades só por convenção de nome (Seção \ref{sec:contexto}), e por isso a travessia (RF5) e a extensão do vocabulário (RNF8) ficam a cargo de cada aplicação. A API própria teria de construir as assinaturas (RF4) e exigiria alterar os serviços existentes a cada domínio novo (RNF8). O NGSI-LD atende aos três na mesma interface: trata relacionamentos como parte do modelo, especifica as assinaturas e declara o vocabulário no \texttt{@context}, que um domínio novo estende sem alterar os demais \cite{etsi2024ngsild}.
+
+Portanto, depois dessa análise, o NGSI-LD foi adotado. Como o JSON-LD é uma serialização do RDF, o NGSI-LD mantém a base semântica do grafo sem exigir banco RDF nem SPARQL \cite{fiware2026catalogue,abid2022toward}. O custo é a complexidade: é preciso entender JSON-LD \cite{fiware2026tutorials}, e a interface fica presa à versão da especificação, hoje a TS 104 175 da ETSI \cite{etsi2026ts104175}.
+
+\section{Context Broker: Stellio}
+\label{sec:impl-broker}
+
+Adotado o NGSI-LD, resta escolher quem o implementa. O catálogo do FIWARE lista três implementações com NGSI-LD, Orion-LD, Scorpio e Stellio, comparadas na Tabela \ref{tab:brokers} (Seção \ref{sec:fiware}). Os critérios são os de DA2: o registro durável das mudanças (RF3, RNF2), a escalabilidade por serviço (RNF3), a autenticação e a autorização nativas (RF9), a latência fim a fim (RNF1) e a coerência da persistência com DA4.
+
+O Orion-LD sai da comparação por três motivos: o registro durável, a escalabilidade e a persistência. O processo único não tem barramento entre serviços, e a tolerância a falhas exige um escalonador e um \textit{cluster} de brokers e de MongoDB \cite{ntallaris2024benchmarking}; por raciocínio de projeto, o \textit{log} de RF3 teria de ser montado fora do broker, e a escala só viria por réplica do processo inteiro. No Stellio, o serviço de busca publica cada evento no Kafka depois do \textit{commit} e na ordem do \textit{commit} \cite{stellio2025docs}. Sob carga alta, as arquiteturas em microsserviços escalam melhor que o Orion-LD \cite{ntallaris2024benchmarking}. Na persistência, o Orion-LD guarda o estado corrente em MongoDB e o histórico em PostgreSQL, dois motores de famílias distintas, enquanto a implementação de DA4 usa PostgreSQL com PostGIS e TimescaleDB. O critério de latência favorece o Orion-LD, mas prevalecem o registro durável e a escalabilidade, como DA2 estabelece.
+
+Entre Scorpio e Stellio, o pré-requisito e a escalabilidade não separam as candidatas: ambas são microsserviços ligados por Kafka, guardam o estado corrente em PostgreSQL com PostGIS e respondem de forma semelhante sob carga crescente \cite{ntallaris2024benchmarking,lazidis2022publish}, e \citeonline{lazidis2022publish} consideram o Scorpio o mais completo em funcionalidade. A decisão repousa em duas razões de alinhamento, a persistência e a identidade, e em uma razão prática, nenhuma medida neste trabalho. Na persistência, o Stellio guarda o histórico em TimescaleDB e o estado corrente em PostGIS, a combinação adotada para DA4, enquanto no Scorpio todas as consultas do \textit{benchmark} rodaram em PostGIS; nesse \textit{benchmark}, o Stellio foi mais robusto na consulta temporal mais custosa, indício indireto, e não prova \cite{ntallaris2024benchmarking}. Na identidade, os dois usam OAuth2 \cite{lazidis2022publish}, mas só o Stellio documenta permissões por entidade, tipo e escopo, validadas com Keycloak \cite{stellio2025docs}. A razão prática, a familiaridade do autor com o Spring, pesa menos, porque o Spring também está na base de uma versão do Scorpio. O Stellio registra \textit{Context Sources} \cite{stellio2025docs}, recurso de que DA5 depende, e o encaminhamento das demais operações será testado na versão instalada.
+
+Adota-se o Stellio \cite{stellio2025docs} com a opção \texttt{fail}, que realiza a rejeição de escritas exigida em DA2. O Scorpio é a alternativa direta, caso as verificações do primeiro ciclo apontem limitação do Stellio: atende ao pré-requisito e à escalabilidade, e restaria verificar seu modelo de permissões, que a documentação consultada não detalha. As consequências aceitas são cinco: o custo de implantação, a rejeição de escritas com o Kafka indisponível, o risco de latência, a reversibilidade parcial e a ausência de suporte a NGSI-v1 e NGSI-v2 \cite{fiware2026catalogue}. A pilha mínima inclui o barramento interno e um PostgreSQL com dois bancos. A opção \texttt{fail} troca disponibilidade da ingestão por consistência do registro: com uma única réplica do Kafka, como na prova de conceito, a indisponibilidade detectada vira escrita rejeitada, e a saída para produção é replicar o barramento, e não relaxar a opção. O risco de latência vem das avaliações, em que o Orion-LD ingeriu mais rápido por lote \cite{ntallaris2024benchmarking} e respondeu mais rápido em publicação e assinatura \cite{lazidis2022publish}, e a decisão deve ser revista se a latência medida não couber em RNF1. A reversibilidade é parcial: trocar de broker altera a implantação, a integração com o Keycloak e o modelo de permissões de DA7, mas não os consumidores NGSI-LD, salvo diferenças de versão e cobertura. O Motor de Perfilamento e o \textit{Emergency Notification System} não leem o Kafka e se acoplam ao broker só pela assinatura NGSI-LD, embora dependam dele indiretamente, porque é por ele que o serviço de assinaturas recebe as mudanças que disparam as notificações \cite{stellio2025docs}.
+
+\section{Barramento de Eventos: Apache Kafka}
+\label{sec:impl-barramento}
+
+O barramento interno do núcleo vem com o broker escolhido: o Stellio liga seus serviços por Kafka, e a camada de orquestração usa o mesmo barramento para os seus tópicos próprios (Tabela \ref{tab:falhas}). As garantias de RF3 se traduzem assim na configuração do Kafka. Durável quer dizer que o Kafka só confirma um evento depois de copiá-lo para as réplicas, se o produtor exigir isso, e com uma única réplica, como na prova de conceito, a proteção se limita ao disco do barramento. Ordenado quer dizer que os eventos são lidos na ordem de gravação, mas só dentro de cada partição, e a documentação consultada não informa como o Stellio os distribui. Recuperável quer dizer que um consumidor parado retoma de onde parou, dentro da janela de retenção; a documentação consultada não descreve essa política no serviço de assinaturas do Stellio, e nos consumidores da camada de orquestração ela é decisão de projeto.
+
+Os dois modos de perda de DA3 aparecem aqui com os nomes da implementação. No primeiro, a escrita é aceita e o evento se perde, porque o Kafka fica fora do ar por mais tempo do que o produtor tenta publicar ou porque a fila do produtor se esgota \cite{stellio2025docs}; a opção \texttt{fail} estreita esse caminho, e o risco residual se limita às escritas aceitas pouco antes da detecção \cite{stellio2025docs}. No segundo, a notificação não chega ao assinante, e a documentação consultada do Stellio não descreve reenvio. O arranjo de novas tentativas e tópico de mensagens não processadas da camada de orquestração é oferecido pronto pelo Spring Kafka \cite{springkafka2026docs}, porque a documentação consultada do Stellio não descreve recurso equivalente.
+
+A configuração do barramento é declarada em duas colunas na Tabela \ref{tab:kafka}: a da prova de conceito, que será executada, e a de produção, que é recomendação de projeto e não será medida. A diferença decisiva está na replicação. Com uma única réplica, o limite da durabilidade é o disco do barramento, e afirmar que o produtor espera a confirmação de todas as réplicas, sem dizer quantas são, daria a impressão errada sobre a garantia obtida. Outro barramento de eventos com partições, retenção e confirmação por réplica atenderia ao mesmo papel na camada de orquestração, mas trocaria o do núcleo apenas se o broker também fosse trocado.
+
+\begin{table}[!htbp]
+\centering
+\caption{Configuração do barramento na prova de conceito e em produção}
+\label{tab:kafka}
 \scriptsize
-\setlength{\tabcolsep}{2pt}
-\renewcommand{\arraystretch}{1.05}
-\newcommand{\ativo}{\cellcolor{codegray}\rule{0pt}{1.7ex}}
-\begin{tabularx}{\linewidth}{@{}c >{\raggedright\arraybackslash}X c >{\raggedright\arraybackslash}p{1.55cm} *{12}{c}@{}}
-\rowcolor{codebg}
-\textbf{Nº} & \textbf{Atividade} & \textbf{Obj.} & \textbf{Situação} & \textbf{Jan} & \textbf{Fev} & \textbf{Mar} & \textbf{Abr} & \textbf{Mai} & \textbf{Jun} & \textbf{Jul} & \textbf{Ago} & \textbf{Set} & \textbf{Out} & \textbf{Nov} & \textbf{Dez} \\
-\hline
-1 & Revisão da literatura & OE2 & Revisão a refazer & \ativo & \ativo & \ativo & \ativo &  &  &  &  &  &  &  &  \\
-2 & Definição do caso de uso & OE3 & Em discussão &  & \ativo & \ativo &  &  &  &  &  &  &  &  &  \\
-3 & Seleção das tecnologias & OE3 & Pendente &  &  & \ativo & \ativo &  &  &  &  &  &  &  &  \\
-4 & Projeto da solução & OE3 & Pendente &  &  &  & \ativo & \ativo & \ativo &  &  &  &  &  &  \\
-5 & Implementação & OE3 & Pendente &  &  &  &  &  & \ativo & \ativo & \ativo & \ativo &  &  &  \\
-6 & Planejamento da avaliação & OE4 & Pendente &  &  &  &  &  &  &  & \ativo & \ativo &  &  &  \\
-7 & Execução e análise dos experimentos & OE4 & Pendente &  &  &  &  &  &  &  &  &  & \ativo & \ativo &  \\
-8 & Consolidação do TCC & OE1--OE4 & Pendente &  &  &  &  &  &  &  &  &  & \ativo & \ativo & \ativo \\
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Parâmetro} & \textbf{Prova de conceito (a executar)} & \textbf{Produção (recomendação de projeto)} \\
+\midrule
+Fator de replicação & 1, com um único nó de Kafka na composição de contêineres. & 3. \\
+\addlinespace
+Mínimo de réplicas sincronizadas & 1. & 2. \\
+\addlinespace
+Confirmação exigida do produtor & Todas as réplicas sincronizadas (\texttt{acks=all}), padrão dos clientes Kafka 3.x ou posteriores, declarado explicitamente na configuração. & Todas as réplicas sincronizadas. \\
+\addlinespace
+Partições do tópico de eventos de entidade & 1. & Dimensionadas junto com a concorrência dos consumidores. \\
+\addlinespace
+Retenção dos tópicos & 7 dias, padrão do Kafka. & Definida pelo maior tempo de parada de consumidor a recuperar (RF3). \\
+\addlinespace
+Retenção do tópico de mensagens não processadas & 7 dias, com alerta operacional na chegada de cada mensagem. & Superior ao prazo de tratamento manual definido pela operação. \\
+\bottomrule
 \end{tabularx}
-\endgroup
-\vspace{2mm}
-\begin{minipage}{\linewidth}
-\footnotesize\textit{Nota:} Os períodos são provisórios e poderão ser ajustados com o professor. A fundamentação teórica foi concluída e não integra as atividades futuras.
-\end{minipage}
+\legend{Fonte: elaborada pelo autor.}
 \end{table}
 
-\todo[inline]{Adicionar a explicação do que será feito para atender cada uma das atividades...}
+\section{Persistência: PostgreSQL com PostGIS e TimescaleDB}
+\label{sec:impl-persistencia}
+
+DA4 exige um banco geográfico para o estado corrente e um banco temporal para o histórico, operados pelo próprio núcleo. A implementação usa PostgreSQL com PostGIS \cite{obe2021postgis} e TimescaleDB \cite{timescale2025docs}, escolha corroborada empiricamente \cite{john2023application,rudakov2023comparison,simanjuntak2022multiple} e que coincide com a persistência que o Stellio já opera, o que dispensa uma réplica do contexto em base própria. Os dois papéis ficam no mesmo motor porque o TimescaleDB e o PostGIS são extensões do PostgreSQL, mas continuam separados na arquitetura: outro banco geográfico ou outro banco de séries temporais ocuparia o mesmo lugar, desde que o broker o suportasse.
+
+A trilha de auditoria de RF9 fica numa instância PostgreSQL própria da camada de orquestração, com a mesma imagem com TimescaleDB já usada na pilha, mas com volume, papel de acesso e cópia de segurança separados. Os bancos do Stellio foram descartados por dois motivos: as migrações de esquema e as atualizações de versão. Cada serviço do broker aplica as próprias migrações ao seu banco \cite{stellio2026repo}, e tabelas desta camada ficariam sob uma ferramenta de migração de terceiros. As atualizações de versão maior documentadas incluem remover o volume do banco \cite{stellio2025docs}, e um registro de auditoria não pode ficar num volume previsto para remoção. A parte variável dos registros cabe numa coluna JSON do PostgreSQL.
+
+A trilha ocupa duas tabelas particionadas por tempo, que o TimescaleDB chama de hipertabelas, esboçadas na Listagem \ref{lst:trilha}. São duas, com esquema comum, acrescido em \texttt{trilha\_decisao} das colunas de tipo, regra e decisão, porque a política de retenção do TimescaleDB descarta blocos inteiros por tempo, e não linhas por critério, e os dois prazos da Seção \ref{sec:governanca} exigem tabelas distintas. As colunas guardam referências, e não valores. O encadeamento por resumo criptográfico, previsto no projeto e ainda não exercitado, será próprio de cada tabela e usará a função \texttt{digest} da extensão \texttt{pgcrypto} ou a função nativa \texttt{sha256}; o descarte de blocos pela retenção exigirá registrar o novo início de cada cadeia.
+
+\begin{lstlisting}[language=SQL,caption={Esboço das hipertabelas da trilha de auditoria de RF9},label={lst:trilha},basicstyle=\ttfamily\scriptsize,float=!htbp]
+CREATE TABLE trilha_consulta (
+  ts                    timestamptz NOT NULL DEFAULT now(),
+  registro_id           uuid        NOT NULL DEFAULT gen_random_uuid(),
+  sub                   text        NOT NULL,  -- identidade do token
+  finalidade            text        NOT NULL   -- vocabulario de consentScope
+                        CHECK (finalidade IN ('emergencyResponse',
+                                              'accessibleRouting')),
+  entidade_id           text,                  -- URI NGSI-LD
+  atributos             text[],
+  instancia_observed_at timestamptz,           -- instancia lida
+  detalhe               jsonb,
+  resumo                bytea,                 -- encadeamento previsto
+  resumo_anterior       bytea
+);
+
+CREATE TABLE trilha_decisao (
+  LIKE trilha_consulta INCLUDING DEFAULTS INCLUDING CONSTRAINTS,
+  tipo                  text        NOT NULL
+                        CHECK (tipo IN ('decisao', 'entrega')),
+  regra                 text,
+  decisao               text
+);
+
+SELECT create_hypertable('trilha_consulta', 'ts');
+SELECT create_hypertable('trilha_decisao',  'ts');
+SELECT add_retention_policy('trilha_consulta', INTERVAL '6 months');
+SELECT add_retention_policy('trilha_decisao',  INTERVAL '5 years');
+\end{lstlisting}
+
+\section{Identidade e Autorização: Keycloak}
+\label{sec:impl-identidade}
+
+DA7 adota a autorização nativa do \textit{Context Broker}, integrada ao serviço de identidade. A rejeição do ponto de política dedicado tem, na implementação, uma medida: nos testes do próprio Stellio, chamar o serviço de busca sem passar pelo \textit{API Gateway} dele aumentou a vazão e reduziu o tempo de resposta em cerca de 20\% \cite{stellio2025docs}. O Stellio autentica por \textit{JSON Web Token} e OAuth2 e recebe do Keycloak os usuários, grupos e clientes. O Keycloak \cite{keycloak2025} vem da escolha do broker, porque é o provedor com que essa autorização foi validada, e outros provedores OpenID Connect não foram comparados.
+
+As permissões do Stellio valem para uma entidade inteira, um tipo ou um escopo, com as ações de leitura, escrita, administração e propriedade \cite{stellio2025docs}. Essa granularidade explica a entidade \texttt{AccessibilityProfile} de DA7. O Stellio registra quem escreveu cada instância de atributo, mas não as leituras, a finalidade declarada nem a decisão \cite{stellio2025docs}, e por isso a trilha de RF9 é gravada pela camada de orquestração (Seção \ref{sec:impl-persistencia}).
+
+Às consequências de DA7 a implementação acrescenta uma: o canal Kafka de telemetria do Stellio, que não autentica \cite{stellio2025docs}, fica, por decisão de projeto, restrito à rede interna e a fontes de telemetria confiáveis, porque escritas por ele não carregam a identidade de um \textit{token} e escapam das permissões e da trilha temporal do broker.
+
+\section{Modelagem das Entidades em NGSI-LD}
+\label{sec:impl-entidades}
+
+As entidades do modelo de informação da Seção \ref{sec:modelagem} são representadas em NGSI-LD, apresentadas nas Listagens \ref{lst:userprofile} e \ref{lst:accessibilityprofile}. Os atributos de vocabulário controlado, como \texttt{accessibilityConstraint} e \texttt{healthCondition}, são declarados como \texttt{VocabProperty}, cujo valor o broker expande pelo \texttt{@context} da mesma forma que os nomes de atributo, o que os torna computáveis pelo motor de regras e comparáveis entre sistemas. A origem do valor aparece no relacionamento \texttt{providedBy}, como em \texttt{competence} na Listagem \ref{lst:userprofile} e em \texttt{accessibilityConstraint} na Listagem \ref{lst:accessibilityprofile}.
+
+Nome de atributo, em um documento JSON, é apenas uma cadeia de caracteres: nada nele informa a outro sistema que \texttt{accessibilityConstraint} e o campo equivalente de outra plataforma designam o mesmo conceito. O \texttt{@context} resolve isso carregando, junto do próprio documento, o dicionário que associa cada nome curto a um identificador global. Na entrada, o broker troca os nomes pelos identificadores, operação que a especificação chama de expansão, e passa a armazenar e comparar o dado nessa forma; na saída, percorre o caminho inverso conforme o vocabulário que o cliente declarar. Com a identidade do atributo no identificador, e não no nome, dois sistemas trocam perfis sem terem combinado nomes de antemão.
+
+As Listagens \ref{lst:userprofile} e \ref{lst:accessibilityprofile} encadeiam dois documentos de contexto. O primeiro é publicado por este trabalho e define os tipos \texttt{UserProfile} e \texttt{AccessibilityProfile}, os relacionamentos \texttt{hasAccessibilityProfile}, \texttt{isLocatedIn} e \texttt{providedBy}, os atributos \texttt{accessibilityConstraint}, \texttt{healthCondition}, \texttt{competence}, \texttt{ageGroup}, \texttt{consentScope} e \texttt{preferredNotificationChannel} e os valores que esses atributos admitem, nenhum deles presente em vocabulário existente. Sem ele, esses termos cairiam no vocabulário padrão do núcleo, sem identificador próprio, e as entidades perderiam exatamente o que as distingue de um perfil genérico de usuário. O segundo é o núcleo NGSI-LD, de onde vêm \texttt{Property}, \texttt{VocabProperty}, \texttt{Relationship}, \texttt{GeoProperty} e \texttt{observedAt}, e fica por último porque a especificação determina que seja tratado como se ocupasse a última posição \cite{etsi2024ngsild}.
+
+O atributo \texttt{location} é uma \texttt{GeoProperty} que guarda a posição observada e a marca temporal da observação.
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[caption={Entidade \texttt{UserProfile} em NGSI-LD, com escopo de consentimento explícito e vínculo ao perfil de acessibilidade; identificadores e coordenadas são ilustrativos},label={lst:userprofile},basicstyle=\ttfamily\scriptsize]
+{
+  "id": "urn:ngsi-ld:UserProfile:cidadao-0417",
+  "type": "UserProfile",
+  "hasAccessibilityProfile": {
+    "type": "Relationship",
+    "object": "urn:ngsi-ld:AccessibilityProfile:cidadao-0417"
+  },
+  "preferredNotificationChannel": {
+    "type": "VocabProperty",
+    "vocab": ["audible", "haptic"]
+  },
+  "location": {
+    "type": "GeoProperty",
+    "value": { "type": "Point", "coordinates": [-35.2094, -5.8127] },
+    "observedAt": "2026-06-14T10:12:00Z"
+  },
+  "isLocatedIn": {
+    "type": "Relationship",
+    "object": "urn:ngsi-ld:Building:edificio-central"
+  },
+  "competence": {
+    "type": "VocabProperty",
+    "vocab": ["firstAid"],
+    "providedBy": {
+      "type": "Relationship",
+      "object": "urn:ngsi-ld:Source:instituicao-certificadora"
+    }
+  },
+  "ageGroup": {
+    "type": "VocabProperty",
+    "vocab": "adult"
+  },
+  "consentScope": {
+    "type": "VocabProperty",
+    "vocab": ["emergencyResponse", "accessibleRouting"]
+  },
+  "@context": [
+    "https://raw.githubusercontent.com/Alhexx/qualificacao/master/context/hdt.jsonld",
+    "https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.8.jsonld"
+  ]
+}
+\end{lstlisting}
+\end{minipage}\par\medskip
+
+\par\noindent\begin{minipage}{\linewidth}
+\begin{lstlisting}[caption={Entidade \texttt{AccessibilityProfile} em NGSI-LD, com as restrições de acessibilidade e a condição de saúde computáveis; identificadores são ilustrativos},label={lst:accessibilityprofile},basicstyle=\ttfamily\scriptsize]
+{
+  "id": "urn:ngsi-ld:AccessibilityProfile:cidadao-0417",
+  "type": "AccessibilityProfile",
+  "accessibilityConstraint": {
+    "type": "VocabProperty",
+    "vocab": ["reducedMobility", "wheelchairUser"],
+    "observedAt": "2026-06-14T10:12:00Z",
+    "providedBy": {
+      "type": "Relationship",
+      "object": "urn:ngsi-ld:Source:autodeclaracao"
+    }
+  },
+  "healthCondition": {
+    "type": "VocabProperty",
+    "vocab": ["respiratoryCondition"],
+    "providedBy": {
+      "type": "Relationship",
+      "object": "urn:ngsi-ld:Source:autodeclaracao"
+    }
+  },
+  "@context": [
+    "https://raw.githubusercontent.com/Alhexx/qualificacao/master/context/hdt.jsonld",
+    "https://uri.etsi.org/ngsi-ld/v1/ngsi-ld-core-context-v1.8.jsonld"
+  ]
+}
+\end{lstlisting}
+\end{minipage}\par\medskip
+
+\section{Componentes da Camada de Orquestração}
+\label{sec:impl-orquestracao}
+
+O \textit{API Gateway}, o Motor de Perfilamento e o \textit{Emergency Notification System} da Seção \ref{sec:orquestracao} são a parte a codificar neste trabalho, e nenhum deles está implementado no momento desta qualificação. Os três se acoplam ao Stellio só pela interface NGSI-LD, por assinatura e consulta, e usam o Kafka apenas para os tópicos próprios da camada (Seção \ref{sec:impl-barramento}). A codificação dos três vem depois do primeiro ciclo, que verifica o núcleo de que eles dependem.
+
+\section{Ambiente e Estratégia de Implantação}
+\label{sec:ambiente}
+
+O ambiente é declarado integralmente como código, por composição declarativa de contêineres (RNF7). A decisão tem duas motivações. A primeira é científica: a reprodutibilidade do experimento exige que terceiros instanciem o ambiente exato em que as medições foram tomadas, sem configuração manual. A segunda é prática: a pilha reúne serviços com dependências transitivas conflitantes, entre eles máquina virtual Java para o broker e extensões nativas para os bancos, cuja coexistência em ambiente não isolado é frágil. As vantagens do isolamento por contêiner em infraestruturas distribuídas foram analisadas por \citeonline{ahmed2018docker}. Nesta etapa mantém-se a composição local, suficiente para a validação funcional; a orquestração em agrupamento de nós só se justificaria para avaliação sob carga, que está fora do escopo. A Tabela \ref{tab:stack} relaciona os serviços a instanciar e a função de cada um na arquitetura.
+
+\begin{table}[htb]
+\centering
+\caption{Serviços a instanciar no ambiente de prova de conceito}
+\label{tab:stack}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Serviço} & \textbf{Camada} & \textbf{Função na arquitetura} \\
+\midrule
+Stellio \textit{API Gateway} & Núcleo semântico & Ponto de entrada NGSI-LD; encaminhamento aos serviços internos do broker. \\
+Stellio \textit{search-service} & Núcleo semântico & APIs de contexto e temporal; consultas por atributo, georreferência e travessia de relacionamentos. \\
+Stellio \textit{subscription-service} & Núcleo semântico & Avaliação de assinaturas declarativas e disparo de notificações. \\
+Apache Kafka & Núcleo semântico & Barramento interno do broker; registro das operações sobre o contexto, ordenado dentro de cada partição. \\
+PostgreSQL com PostGIS e TimescaleDB & Persistência & Um contêiner com dois bancos: o de busca, com estado corrente georreferenciado e histórico de atributos, e o do serviço de assinaturas. \\
+PostgreSQL da trilha de auditoria & Orquestração & Instância própria, com volume e papel de acesso separados; duas hipertabelas da trilha de RF9 (DA7). \\
+Tópicos da camada de orquestração & Orquestração & Entrada das notificações recebidas e tópico de mensagens não processadas, separados dos tópicos internos do broker. \\
+Serviço assinante de teste & Orquestração & Receptor de notificações para verificação do fluxo assíncrono. \\
+\bottomrule
+\end{tabularx}
+\legend{Fonte: elaborada pelo autor.}
+\end{table}
+
+\section{Plano do Primeiro Ciclo e Critérios de Aceite}
+\label{sec:plano-ciclo}
+
+O primeiro ciclo tem por objetivo instanciar a pilha tecnológica e verificar o fluxo assíncrono fim-a-fim, condição necessária para que os ciclos seguintes tratem apenas de lógica de domínio. Ele compreende três verificações encadeadas, cada uma com critério de aceite declarado antes da execução.
+
+A inicialização integrada da pilha é a primeira. A dificuldade não está em subir os contêineres, e sim em três condições de ordem conhecidas da documentação e dos relatos de uso: o serviço de busca tenta estabelecer conexão de produtor na inicialização e encerra se os tópicos ainda não existirem; a aplicação de migrações de esquema no primeiro início compete com a verificação de integridade da própria base; e divergências nas variáveis de ambiente compartilhadas entre os serviços produzem uma falha silenciosa, em que cada serviço inicia mas não se comunica com os demais. O tratamento previsto é declarar condições de integridade verificáveis, ajustar os intervalos de verificação à duração da migração inicial e centralizar as variáveis em arquivo único de ambiente. O critério de aceite é a resposta do ponto de entrada NGSI-LD e a comunicação efetiva entre o serviço de busca e o barramento interno.
+
+A segunda é a ingestão semântica (RF1). Serão submetidos ao broker \textit{payloads} em \textit{JavaScript Object Notation for Linked Data} (JSON-LD), das cinco classes de entidade do cenário de referência, com o \texttt{@context} apontando para os vocabulários da iniciativa \textit{Smart Data Models} \cite{smartdatamodels2025} e para o contexto núcleo do padrão \cite{etsi2024ngsild}. O aceite exige três comportamentos: aceitação e persistência de entidades cujos atributos sejam resolvíveis no \texttt{@context} declarado; rejeição diagnosticada de entidades com atributos não resolvíveis ou tipos incompatíveis, o que caracteriza a validação semântica como controle efetivo na fronteira de ingestão; e recuperação, a partir do identificador do alerta, do conjunto de perfis vinculados à edificação referida, que é o pré-requisito técnico de RF5.
+
+A terceira é o ciclo assinatura-notificação (RF3 e RF4), do qual depende a decisão arquitetural DA3. O procedimento registra junto ao serviço de assinatura uma assinatura declarativa cuja condição de interesse é a criação ou atualização de entidade do tipo \texttt{Alert} com severidade elevada, com endereço de notificação apontando para o serviço assinante de teste, submete a atualização de atributo que caracteriza a ocorrência e observa o recebimento da notificação com a representação da entidade que satisfez a condição. O aceite requer ainda a verificação do desacoplamento pretendido: a indisponibilidade do assinante não pode impedir a ingestão da atualização de contexto.
+
+\section{Estado de Atendimento dos Requisitos}
+\label{sec:estado-implementacao}
+
+A Tabela \ref{tab:estado-req} registra o estado de atendimento dos requisitos no momento desta qualificação. Nenhum requisito está aferido, e nenhuma afirmação de desempenho ou de conformidade é feita aqui. Dos requisitos não funcionais, apenas RNF1 será objeto de medição, como caracterização.
+
+\begin{table}[htb]
+\centering
+\caption{Estado de atendimento dos requisitos no momento da qualificação}
+\label{tab:estado-req}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+\textbf{Requisito} & \textbf{Estado} & \textbf{Observação} \\
+\midrule
+RF1 a RF5 & Especificado & Verificação prevista no primeiro ciclo (Seção \ref{sec:plano-ciclo}). \\
+RF6, RF7 & Especificado & Dependem da codificação do Motor de Perfilamento e do despacho de notificação. \\
+RF8 & Especificado & Persistência nativa do núcleo; materialização a verificar no primeiro ciclo. \\
+RF9 & Especificado & Depende da integração do núcleo ao serviço de identidade; trilha de auditoria esboçada (Listagem \ref{lst:trilha}). \\
+RF10 & Especificado & Depende da codificação do \textit{API Gateway} agregador. \\
+\midrule
+RNF1 a RNF4 & Não aferido & Objeto do plano de validação. \\
+RNF5, RNF6 & Especificado & Dependem do Motor de Perfilamento e do registro de regra aplicada. \\
+RNF7 & Especificado & Ambiente declarado como código, a instanciar no primeiro ciclo. \\
+RNF8 & Especificado & Modelo apoiado em vocabulários externos versionados. \\
+\bottomrule
+\end{tabularx}
+\legend{Fonte: elaborada pelo autor.}
+\end{table}
+
+Duas verificações do primeiro ciclo condicionam a continuidade da pesquisa e por isso foram colocadas à frente das demais. A primeira é a de que o registro de mudanças de contexto do broker adotado sustenta a integração por assinatura declarativa sem instrumentação adicional: dela depende toda a camada de orquestração, e, se falhar, a arquitetura exigirá reformulação estrutural, com captura de mudança de dados ou consulta periódica, ambas incompatíveis com RNF1. A segunda é a de que a travessia de relacionamentos opera sobre o modelo proposto, o que sustenta a derivação dos destinatários sem recurso a consultas específicas de domínio. Os obstáculos de inicialização descritos na Seção \ref{sec:plano-ciclo} serão documentados no repositório do projeto. Esse tipo de conhecimento operacional raramente aparece na literatura, e quem tenta reproduzir arquiteturas semelhantes paga caro para redescobri-lo.
+
+\section{Considerações do Capítulo}
+\label{sec:consideracoes-impl}
+
+Este capítulo realiza, no plano das escolhas, o terceiro objetivo específico, que pede modelar em NGSI-LD as entidades do domínio, e prepara o quarto, que pede implementar o fluxo de ponta a ponta do cenário de referência. Cada componente da arquitetura recebeu uma tecnologia justificada pelo requisito que atende, com a alternativa que também o atenderia, e as entidades de perfil e de acessibilidade ganharam representação em NGSI-LD compatível com os vocabulários da iniciativa \textit{Smart Data Models}.
+
+Desta forma, a implementação fica definida até o ponto em que pode ser executada: a pilha, a configuração do barramento, a trilha de auditoria e os critérios de aceite do primeiro ciclo estão declarados, mas nenhum requisito foi aferido.

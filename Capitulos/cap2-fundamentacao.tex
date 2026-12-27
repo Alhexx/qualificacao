@@ -50,7 +50,34 @@ A relação do NGSI-LD com outras abordagens de interoperabilidade semântica é
 
 FIWARE é um ecossistema de componentes de código aberto voltado ao desenvolvimento de aplicações inteligentes. Seu elemento principal é o \textit{Context Broker}, responsável pelo ciclo de vida da informação de contexto \cite{cirillo2019standard}. O ecossistema também oferece componentes de conexão com dispositivos, de processamento e de gestão de identidade e autorização \cite{bauer2022fiware,salhofer2019building}. No contexto dos gêmeos digitais urbanos, \citeonline{bauer2021urban} estabelecem a correspondência entre entidades NGSI-LD e os elementos que compõem o gêmeo, referência direta para este trabalho, e a fundação mantenedora registra seu posicionamento sobre gêmeos digitais e espaços de dados em \cite{ditorrepadula2025smart}.
 
-Entre as implementações de \textit{Context Broker} compatíveis com NGSI-LD, esta pesquisa adota o Stellio \cite{stellio2025docs}. Desenvolvido em Kotlin com o arcabouço Spring, ele foi projetado como um conjunto de microsserviços. A comparação com as demais implementações compatíveis, o Orion-LD e o Scorpio, e os motivos da escolha constam da Seção \ref{sec:adr}.
+O catálogo do FIWARE lista três implementações de \textit{Context Broker} com NGSI-LD, o Orion-LD, o Scorpio e o Stellio \cite{fiware2026catalogue}, comparadas na Tabela \ref{tab:brokers} a partir da documentação de cada projeto e de duas avaliações de desempenho \cite{ntallaris2024benchmarking,lazidis2022publish}. A escolha entre elas, feita a partir dos requisitos da arquitetura, consta da Seção \ref{sec:impl-broker}.
+
+\begin{table}[!tp]
+\centering
+\caption{Implementações NGSI-LD de \textit{Context Broker} consideradas}
+\label{tab:brokers}
+\scriptsize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Atributo} & \textbf{Orion-LD} & \textbf{Scorpio} & \textbf{Stellio} \\
+\midrule
+Arquitetura & Processo único, em C/C++. & Microsserviços em Java, sobre \textit{Spring Cloud} e, em versão recente, \textit{Quarkus}. & Microsserviços em Kotlin, sobre \textit{Spring Boot} e \textit{Spring Cloud}. \\
+\addlinespace
+Cobertura da API NGSI-LD & Subconjunto dos \textit{endpoints}, segundo o catálogo; conformidade quase total com a versão 1.6.1, segundo o projeto. & Interface temporal opcional. & Interfaces de núcleo, temporal e de assinatura, em serviços distintos. \\
+\addlinespace
+Barramento interno & Sem barramento entre serviços; consumidor Kafka opcional para ingestão. & Kafka entre os serviços. & Kafka entre os serviços, com um evento por operação, publicado após o \textit{commit}. \\
+\addlinespace
+Persistência & MongoDB; histórico opcional em PostgreSQL com PostGIS e TimescaleDB. & PostgreSQL com PostGIS, inclusive nas consultas temporais \cite{ntallaris2024benchmarking}. & PostgreSQL com as extensões Timescale e PostGIS. \\
+\addlinespace
+Autenticação e autorização & Sem OAuth2 nativo \cite{lazidis2022publish}. & OAuth2 para autenticação e autorização \cite{lazidis2022publish,scorpio2026docs}; modelo de permissão não detalhado. & Nativas e opcionais, por OpenID Connect e OAuth2, validadas com Keycloak; permissão por entidade, tipo e escopo. \\
+\addlinespace
+\textit{Context Sources} e operação distribuída & Registro de \textit{Context Sources} e operações distribuídas, segundo o projeto. & Implantação centralizada, distribuída ou federada; fontes de contexto podem ser outros brokers. & Registro de \textit{Context Sources} e recuperação de entidades relacionadas nelas; operação distribuída em desenvolvimento. \\
+\bottomrule
+\end{tabularx}
+\legend{Fonte: elaborada pelo autor, a partir de \cite{fiware2026catalogue,fiware2026orionld,scorpio2026docs,stellio2025docs}.}
+\end{table}
+
+O Stellio, adotado nesta pesquisa \cite{stellio2025docs}, é desenvolvido em Kotlin com o arcabouço Spring e foi projetado como um conjunto de microsserviços.
 
 Sua arquitetura reúne serviços distintos. O \textit{API Gateway} recebe as requisições e encaminha cada chamada ao serviço correspondente. O serviço de busca atende às consultas de contexto e temporais sobre PostgreSQL com PostGIS e TimescaleDB. Já o serviço de assinaturas tem banco próprio e avalia as assinaturas que disparam notificação quando o contexto muda. A comunicação entre esses componentes passa por um barramento Kafka interno, no qual cada operação sobre o contexto gera um evento atômico. Esse registro de mudanças, somado à avaliação de assinaturas em serviço separado, permite acoplar componentes de domínio ao núcleo sem alterá-lo.
 

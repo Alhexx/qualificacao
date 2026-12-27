@@ -20,11 +20,47 @@ Entre as plataformas abertas utilizadas para essa integração baseada em contex
 \section{Cenário Motivacional}
 \label{sec:cenario-motivacional}
 
-Considere um incêndio que começa no térreo de um edifício residencial de dez andares, numa área adensada da cidade. Um sensor de fumaça detecta a ocorrência e o alerta é disparado. No oitavo andar mora uma senhora que usa cadeira de rodas e não consegue descer as escadas sem ajuda. No quarto andar mora um brigadista voluntário de sessenta e cinco anos, e no prédio ao lado, outro de vinte. Na sala de situação, o gestor da ocorrência precisa saber quem está no edifício e do que cada pessoa precisa.
+Imagine que os sistemas de uma cidade inteligente pudessem compartilhar o que cada um sabe sobre a cidade e sobre as pessoas que vivem nela, e que esse conhecimento chegasse ao gêmeo digital urbano no momento de uma emergência. Um cenário hipotético mostra o que muda quando isso acontece. Considere uma cidade que conta com os seguintes sistemas:
 
-Com os sistemas em operação, todos recebem a mesma mensagem: uma ordem de evacuação para a região, igual para quem pode descer as escadas e para quem não pode. A moradora do oitavo andar depende de que alguém se lembre dela, os dois brigadistas recebem a ordem de sair como os demais, e o gestor vê o alerta no painel sem saber quem está no prédio. Essa indiferença tem um custo humano documentado: pessoas com deficiência e mobilidade reduzida apresentam desempenho de evacuação sistematicamente inferior quando os procedimentos e sistemas de alerta não consideram suas restrições \cite{hashemi2018emergency}.
+\begin{itemize}
+	\item \textbf{Monitoramento predial:} os sensores de fumaça dos edifícios residenciais enviam suas leituras à central de operações da cidade.
+	\item \textbf{Painel da central de operações:} mostra aos gestores os alertas recebidos de toda a região e permite acionar as equipes de resposta.
+	\item \textbf{Alerta à população:} envia mensagens aos celulares de quem está numa área de risco, a pedido da central.
+	\item \textbf{Despacho do Corpo de Bombeiros:} registra as ocorrências e encaminha as viaturas ao local.
+	\item \textbf{Cadastro do condomínio:} mantido pela administradora de cada prédio, registra os moradores, seus apartamentos e os brigadistas voluntários.
+\end{itemize}
 
-Agora suponha que o gêmeo digital urbano conheça, além do edifício e do sensor, as pessoas que estão nele, com seus papéis e perfis, e que reaja ao alerta assim que ele é criado. A senhora do oitavo andar recebe orientação de saída compatível com sua condição, por um canal que ela consegue usar, e sua localização é enviada ao painel da ocorrência. Os dois brigadistas recebem instruções de atuação em vez da ordem de saída; a instrução é a mesma, mas chega a cada um de forma ajustada ao seu perfil. O gestor recebe a visão consolidada de quem foi afetado e do que cada um precisa. O mesmo evento produz, assim, uma resposta diferente para cada destinatário, e esse cenário acompanha todo o trabalho.
+Cada sistema opera de forma independente, com tecnologias próprias, e é mantido por uma organização diferente: o condomínio, a prefeitura, a defesa civil e o Corpo de Bombeiros.
+
+Num desses edifícios, de dez andares e numa área adensada da cidade, Dona Maria mora no oitavo andar. Ela tem setenta e oito anos e, desde que passou a usar cadeira de rodas, entra e sai de casa pelo elevador; nos dias em que ele está parado para manutenção, depende dos vizinhos para descer as escadas. No quarto andar mora seu João, de sessenta e cinco anos, brigadista voluntário do condomínio, treinado para conduzir a evacuação do prédio. No edifício ao lado mora Pedro, de vinte anos, que fez o mesmo curso de brigada no ano anterior. Na central de operações, Ana trabalha como gestora e acompanha no painel os alertas da região.
+
+Todos os dias, esse arranjo funciona sem que ninguém precise pensar nele. Os sensores medem, o painel mostra e, quando aparece um alerta, Ana aciona os bombeiros e pede ao sistema de alerta que avise a área afetada. O cadastro do condomínio sabe que Dona Maria mora no oitavo andar e que seu João é brigadista, mas essa informação não sai do condomínio. A central conhece os edifícios, as ruas e os sensores, e não as pessoas.
+
+Numa madrugada, um curto-circuito provoca um incêndio no térreo do edifício. O sensor detecta a fumaça e a central registra o alerta. Como nenhum sistema da central sabe quem está no prédio, o sistema de alerta envia a todos a mesma mensagem: uma ordem de evacuação para a região, igual para quem pode descer as escadas e para quem não pode.
+
+Por causa disso, seu João e Pedro recebem a ordem de sair como os demais. Seu João desce com a família, e Pedro nem chega a saber que o prédio vizinho precisa de brigadistas. A evacuação perde justamente quem saberia conduzi-la. Por causa disso, ninguém é avisado de que Dona Maria precisa de ajuda. Com o elevador desligado por causa do incêndio, ela fica à espera de que algum vizinho se lembre dela, enquanto a fumaça sobe pela escada. Na central, Ana vê o alerta no painel sem saber quem está no prédio, quem precisa de ajuda nem quem poderia prestá-la, e a viatura despachada chega sem saber que há uma pessoa com mobilidade reduzida no oitavo andar. A Figura \ref{fig:cenario-atual} resume essa situação. Essa indiferença tem um custo humano documentado: pessoas com deficiência e mobilidade reduzida apresentam desempenho de evacuação sistematicamente inferior quando os procedimentos e sistemas de alerta não consideram suas restrições \cite{hashemi2018emergency}.
+
+\begin{figure}[htbp]
+\centering
+\caption{Cenário motivacional na situação atual: o alerta chega igual a todos}
+\label{fig:cenario-atual}
+\includegraphics[width=\linewidth]{Imagens/fig_cenario_atual.png}
+\par
+\legend{Fonte: elaborada pelo autor.}
+\end{figure}
+
+Agora suponha que esses sistemas alimentem um gêmeo digital urbano que conheça, além do edifício e do sensor, as pessoas que estão nele, com seus papéis e perfis, informados com o consentimento de cada morador. Quando o alerta é criado, o gêmeo cruza o evento com esses perfis e responde a cada pessoa. Dona Maria recebe orientação de saída compatível com sua condição, por um canal que ela consegue usar, e sua localização é enviada ao painel da ocorrência. Seu João e Pedro recebem instruções de atuação em vez da ordem de saída; a instrução é a mesma, mas chega a cada um de forma ajustada ao seu perfil. Ana recebe a visão consolidada de quem foi afetado, de quem precisa de ajuda e de quem já foi acionado, e a viatura chega sabendo onde Dona Maria está. A Figura \ref{fig:cenario-proposto} mostra essa nova situação.
+
+\begin{figure}[htbp]
+\centering
+\caption{Cenário motivacional com a proposta: cada pessoa recebe uma resposta diferente}
+\label{fig:cenario-proposto}
+\includegraphics[width=\linewidth]{Imagens/fig_cenario_proposto.png}
+\par
+\legend{Fonte: elaborada pelo autor.}
+\end{figure}
+
+Com isso, o mesmo evento passa a produzir uma resposta diferente para cada pessoa envolvida. Chegar a esse cenário, porém, tem dificuldades. O perfil de cada pessoa precisa estar no mesmo modelo que descreve a cidade, a plataforma precisa reagir ao evento em tempo compatível com a emergência, e dados pessoais sensíveis passam a circular entre organizações diferentes. Essas dificuldades formam o problema caracterizado a seguir, e Dona Maria, seu João, Pedro e Ana acompanham todo o trabalho.
 
 \section{Caracterização do Problema}
 \label{sec:problema}
@@ -52,7 +88,7 @@ A pergunta é deliberadamente estreita: não indaga se a personalização melhor
 \section{Objetivos}
 \label{sec:objetivos}
 
-O objetivo geral deste trabalho é propor uma arquitetura de \textit{backend} sensível ao contexto e orientada a eventos para gêmeos digitais urbanos, fundamentada no formalismo semântico NGSI-LD e voltada à integração do perfil humano ao grafo de contexto da cidade. Além disso, busca-se demonstrar o funcionamento dessa arquitetura por meio da implementação do fluxo de ponta a ponta de um cenário de emergência com evacuação assistida. Esse objetivo geral desdobra-se nos objetivos específicos (OE) a seguir.
+O objetivo geral deste trabalho é propor uma arquitetura de \textit{backend} sensível ao contexto e orientada a eventos para gêmeos digitais urbanos, fundamentada em um modelo de contexto baseado em dados ligados e voltada à integração do perfil humano ao grafo de contexto da cidade. Além disso, busca-se demonstrar o funcionamento dessa arquitetura por meio da implementação do fluxo de ponta a ponta de um cenário de emergência com evacuação assistida. Esse objetivo geral desdobra-se nos objetivos específicos (OE) a seguir.
 
 \begin{enumerate}[label=OE\arabic*.,leftmargin=1.6cm]
 	\item Caracterizar o estado da arte em arquiteturas de \textit{backend} para gêmeos digitais urbanos por mapeamento sistemático da literatura, e sistematizar as lacunas arquiteturais que dele decorrem.
@@ -80,26 +116,7 @@ Os três primeiros objetivos específicos orientam-se por cinco questões de pes
 	\item[QP5] \textit{Que lacunas arquiteturais permanecem na interseção desses temas?} Esta questão reúne as respostas anteriores para identificar o que as soluções existentes não oferecem ao mesmo tempo: modelo semântico, comunicação assíncrona, perfil humano, governança dos dados e persistência adequada a cada tipo de consulta. A resposta decorre da comparação dos trabalhos mais próximos nessas dimensões, a partir da qual se identificam as lacunas que fundamentam os requisitos da arquitetura.
 \end{description}
 
-As questões caracterizam o que a literatura já oferece e o que falta, mas não respondem, por si sós, ao problema de pesquisa, cuja resposta depende do artefato e de sua validação, objeto do OE4 e do OE5. A Tabela \ref{tab:objetivos-questoes} relaciona cada objetivo específico às questões que o orientam e à evidência que indicará seu cumprimento.
-
-\begin{table}[htbp]
-\centering
-\caption{Objetivos específicos, questões que os orientam e evidência de cumprimento}
-\label{tab:objetivos-questoes}
-\small
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}X@{}}
-\toprule
-\textbf{Objetivo} & \textbf{Questões} & \textbf{Evidência de cumprimento} \\
-\midrule
-OE1 & QP1 a QP5 & Trabalhos incluídos caracterizados por questão, trabalhos mais próximos comparados nas cinco dimensões da QP5 e lacunas consolidadas. \\
-OE2 & QP2, QP4 e QP5 & Cada requisito rastreado até uma lacuna e cada decisão arquitetural registrada com as alternativas consideradas e a justificativa. \\
-OE3 & QP1 e QP3 & Entidade de perfil humano e seus relacionamentos especificados em NGSI-LD, compatíveis com os vocabulários da iniciativa \textit{Smart Data Models}. \\
-OE4 & Problema de pesquisa & Fluxo executado de ponta a ponta, da detecção do evento à entrega da resposta diferenciada. \\
-OE5 & Problema de pesquisa & Perfis distintos recebendo respostas distintas, conjunto de pessoas afetadas recuperado corretamente e latência do fluxo caracterizada. \\
-\bottomrule
-\end{tabularx}
-\legend{Fonte: elaborada pelo autor.}
-\end{table}
+As questões caracterizam o que a literatura já oferece e o que falta, mas não respondem, por si sós, ao problema de pesquisa, cuja resposta depende do artefato e de sua validação, objeto do OE4 e do OE5.
 
 \section{Justificativa e Relevância}
 \label{sec:justificativa}
@@ -116,11 +133,30 @@ Ao término da pesquisa, cada objetivo específico deve deixar uma contribuiçã
 \label{sec:metodologia-geral}
 \label{sec:escopo}
 
-A pesquisa classifica-se, quanto à natureza, como tecnológica-aplicada; quanto aos objetivos, como exploratória e descritiva; e quanto ao procedimento, como pesquisa de desenvolvimento de artefato com validação funcional do artefato produzido. O percurso acompanha os objetivos específicos, em fases iterativas. O mapeamento sistemático da literatura atende ao OE1 e segue as diretrizes de \citeonline{petersen2015guidelines} e \citeonline{barn2017conducting}, com um protocolo previamente definido. A proposição arquitetural atende ao OE2 e ao OE3, com especificação de requisitos, definição das camadas, registro das decisões e modelagem semântica das entidades, orientada pelas práticas de descrição de arquitetura de \citeonline{bass2021software}. A implementação incremental atende ao OE4, em ciclos que partem da instanciação da pilha tecnológica e da validação do fluxo assíncrono e prosseguem para os componentes de orquestração. A validação funcional atende ao OE5, em cenários definidos de domínios cruzados, com verificação da corretude da resposta derivada e da caracterização da latência observada, seguindo as recomendações de \citeonline{wohlin2012experimentation} quanto às ameaças à validade.
+A pesquisa classifica-se, quanto à natureza, como tecnológica-aplicada; quanto aos objetivos, como exploratória e descritiva; e quanto ao procedimento, como pesquisa de desenvolvimento de artefato com validação funcional do artefato produzido. O percurso acompanha os objetivos específicos, em fases iterativas. O mapeamento sistemático da literatura atende ao OE1 e segue as diretrizes de \citeonline{petersen2015guidelines} e \citeonline{barn2017conducting}, com um protocolo previamente definido. A proposição arquitetural atende ao OE2 e ao OE3, com especificação de requisitos, definição das camadas, registro das decisões e modelagem semântica das entidades, orientada pelas práticas de descrição de arquitetura de \citeonline{bass2021software}. A implementação incremental atende ao OE4, em ciclos que partem da instanciação da pilha tecnológica e da validação do fluxo assíncrono e prosseguem para os componentes de orquestração. A validação funcional atende ao OE5, em cenários definidos de domínios cruzados, com verificação da corretude da resposta derivada e da caracterização da latência observada, seguindo as recomendações de \citeonline{wohlin2012experimentation} quanto às ameaças à validade. A Tabela \ref{tab:objetivos-questoes} resume essa correspondência, relacionando cada objetivo específico às questões que o orientam, ao método empregado e à evidência que indicará seu cumprimento.
+
+\begin{table}[htbp]
+\centering
+\caption{Objetivos específicos, questões que os orientam, método e evidência de cumprimento}
+\label{tab:objetivos-questoes}
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Objetivo} & \textbf{Questões} & \textbf{Método} & \textbf{Evidência de cumprimento} \\
+\midrule
+OE1 & QP1 a QP5 & Mapeamento sistemático da literatura & Trabalhos incluídos caracterizados por questão, trabalhos mais próximos comparados nas cinco dimensões da QP5 e lacunas consolidadas. \\
+OE2 & QP2, QP4 e QP5 & Especificação de requisitos e projeto arquitetural & Cada requisito rastreado até uma lacuna e cada decisão arquitetural registrada com as alternativas consideradas e a justificativa. \\
+OE3 & QP1 e QP3 & Modelagem semântica das entidades & Entidade de perfil humano e seus relacionamentos especificados em NGSI-LD, compatíveis com os vocabulários da iniciativa \textit{Smart Data Models}. \\
+OE4 & Problema de pesquisa & Implementação incremental & Fluxo executado de ponta a ponta, da detecção do evento à entrega da resposta diferenciada. \\
+OE5 & Problema de pesquisa & Validação funcional em cenários definidos & Perfis distintos recebendo respostas distintas, conjunto de pessoas afetadas recuperado corretamente e latência do fluxo caracterizada. \\
+\bottomrule
+\end{tabularx}
+\legend{Fonte: elaborada pelo autor.}
+\end{table}
 
 O esforço concentra-se na camada semântica e na de serviços de \textit{backend}, onde se situa a lacuna. A arquitetura é exercitada por clientes de teste que acionam os contratos da interface de programação de aplicações (\textit{Application Programming Interface}, API). A inferência de perfil usa motores de regras determinísticos e explicáveis, cujas decisões podem ser rastreadas regra a regra. A validação ocorre em ambiente controlado e sem dados pessoais reais, já que a implantação em ambiente municipal de produção demandaria aprovação ética e convênio institucional próprios. O conector de \textit{Data Space} é tratado no plano da especificação arquitetural, sem implementação certificada. Ficam fora do escopo desta pesquisa as representações geométricas tridimensionais da cidade, as interfaces gráficas para o usuário final e o desenvolvimento de algoritmos originais de aprendizado de máquina para inferência de perfil. A otimização de desempenho sob carga, a federação entre municípios e a avaliação da aceitação social da personalização permanecem como trabalhos futuros.
 
 \section{Organização do Documento}
 \label{sec:organizacao}
 
-O Capítulo \ref{cap:fundamentacao} reúne a fundamentação teórica, dos paradigmas de cidade inteligente e da Sociedade 5.0 ao padrão NGSI-LD, ao ecossistema FIWARE, aos espaços de dados e aos padrões de arquitetura orientada a eventos e de persistência especializada. O Capítulo \ref{cap:mapeamento} descreve o protocolo, a condução e os resultados do mapeamento sistemático, com a análise comparativa dos trabalhos relacionados e a consolidação das lacunas. O Capítulo \ref{cap:arquitetura} apresenta a arquitetura proposta. Os Capítulos \ref{cap:implementacao} e \ref{cap:avaliacao} tratam, respectivamente, do estado atual da implementação e do plano de validação, e o Capítulo \ref{cap:consideracoes} sintetiza as considerações parciais, os próximos passos e o cronograma até a defesa.
+O Capítulo \ref{cap:fundamentacao} reúne a fundamentação teórica, dos paradigmas de cidade inteligente e da Sociedade 5.0 ao padrão NGSI-LD, ao ecossistema FIWARE, aos espaços de dados e aos padrões de arquitetura orientada a eventos e de persistência especializada. O Capítulo \ref{cap:mapeamento} descreve o protocolo, a condução e os resultados do mapeamento sistemático, com a análise comparativa dos trabalhos relacionados e a consolidação das lacunas. O Capítulo \ref{cap:arquitetura} apresenta a arquitetura proposta, descrita independentemente das tecnologias que a realizam, e o Capítulo \ref{cap:implementacao}, a implementação de cada componente, com as escolhas tecnológicas, o ambiente e o estado atual do artefato. O Capítulo \ref{cap:avaliacao} reúne o plano de validação, as considerações parciais e o cronograma até a defesa.
