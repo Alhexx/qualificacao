@@ -22,6 +22,8 @@ A Figura \ref{fig:arquitetura-impl} repete a arquitetura da Figura \ref{fig:arqu
     \end{minipage}
 \end{figure}
 
+Os componentes de hiperpersonalização da Seção \ref{sec:orquestracao}, o \textit{API Gateway}, o Motor de Perfilamento e o \textit{Emergency Notification System}, são a parte a codificar neste trabalho, e nenhum deles está implementado no momento desta qualificação. Os três se acoplam ao Stellio só pela interface NGSI-LD, por assinatura e consulta, e usam o Kafka apenas para os tópicos próprios da camada de análise e processamento. A codificação dos três vem depois do primeiro ciclo, que verifica o núcleo de que eles dependem.
+
 \section{Modelo de Contexto: NGSI-LD}
 \label{sec:impl-modelo}
 
@@ -45,11 +47,11 @@ O Stellio organiza-se em serviços distintos \cite{stellio2025docs}. O \textit{A
 \section{Barramento de Eventos: Apache Kafka}
 \label{sec:impl-barramento}
 
-O barramento interno do núcleo vem com o broker escolhido: o Stellio liga seus serviços por Kafka, e a camada de orquestração usa o mesmo barramento para os seus tópicos próprios (Tabela \ref{tab:falhas}). As garantias de RF3 se traduzem assim na configuração do Kafka. Durável quer dizer que o Kafka só confirma um evento depois de copiá-lo para as réplicas, se o produtor exigir isso, e com uma única réplica, como na prova de conceito, a proteção se limita ao disco do barramento. Ordenado quer dizer que os eventos são lidos na ordem de gravação, mas só dentro de cada partição, e a documentação consultada não informa como o Stellio os distribui. Recuperável quer dizer que um consumidor parado retoma de onde parou, dentro da janela de retenção; a documentação consultada não descreve essa política no serviço de assinaturas do Stellio, e nos consumidores da camada de orquestração ela é decisão de projeto.
+O barramento interno do núcleo vem com o broker escolhido: o Stellio liga seus serviços por Kafka, e a camada de análise e processamento usa o mesmo barramento para os seus tópicos próprios (Tabela \ref{tab:falhas}). As garantias de RF3 se traduzem assim na configuração do Kafka. Durável quer dizer que o Kafka só confirma um evento depois de copiá-lo para as réplicas, se o produtor exigir isso, e com uma única réplica, como na prova de conceito, a proteção se limita ao disco do barramento. Ordenado quer dizer que os eventos são lidos na ordem de gravação, mas só dentro de cada partição, e a documentação consultada não informa como o Stellio os distribui. Recuperável quer dizer que um consumidor parado retoma de onde parou, dentro da janela de retenção; a documentação consultada não descreve essa política no serviço de assinaturas do Stellio, e nos consumidores da camada de análise e processamento ela é decisão de projeto.
 
-Os dois modos de perda de DA3 aparecem aqui com os nomes da implementação. No primeiro, a escrita é aceita e o evento se perde, porque o Kafka fica fora do ar por mais tempo do que o produtor tenta publicar ou porque a fila do produtor se esgota \cite{stellio2025docs}; a opção \texttt{fail} estreita esse caminho, e o risco residual se limita às escritas aceitas pouco antes da detecção \cite{stellio2025docs}. No segundo, a notificação não chega ao assinante, e a documentação consultada do Stellio não descreve reenvio. O arranjo de novas tentativas e tópico de mensagens não processadas da camada de orquestração é oferecido pronto pelo Spring Kafka \cite{springkafka2026docs}, porque a documentação consultada do Stellio não descreve recurso equivalente.
+Os dois modos de perda de DA3 aparecem aqui com os nomes da implementação. No primeiro, a escrita é aceita e o evento se perde, porque o Kafka fica fora do ar por mais tempo do que o produtor tenta publicar ou porque a fila do produtor se esgota \cite{stellio2025docs}; a opção \texttt{fail} estreita esse caminho, e o risco residual se limita às escritas aceitas pouco antes da detecção \cite{stellio2025docs}. No segundo, a notificação não chega ao assinante, e a documentação consultada do Stellio não descreve reenvio. O arranjo de novas tentativas e tópico de mensagens não processadas da camada de análise e processamento é oferecido pronto pelo Spring Kafka \cite{springkafka2026docs}, porque a documentação consultada do Stellio não descreve recurso equivalente.
 
-A configuração do barramento é declarada em duas colunas na Tabela \ref{tab:kafka}: a da prova de conceito, que será executada, e a de produção, que é recomendação de projeto e não será medida. A diferença decisiva está na replicação. Com uma única réplica, o limite da durabilidade é o disco do barramento, e afirmar que o produtor espera a confirmação de todas as réplicas, sem dizer quantas são, daria a impressão errada sobre a garantia obtida. Outro barramento de eventos com partições, retenção e confirmação por réplica atenderia ao mesmo papel na camada de orquestração, mas trocaria o do núcleo apenas se o broker também fosse trocado.
+A configuração do barramento é declarada em duas colunas na Tabela \ref{tab:kafka}: a da prova de conceito, que será executada, e a de produção, que é recomendação de projeto e não será medida. A diferença decisiva está na replicação. Com uma única réplica, o limite da durabilidade é o disco do barramento, e afirmar que o produtor espera a confirmação de todas as réplicas, sem dizer quantas são, daria a impressão errada sobre a garantia obtida. Outro barramento de eventos com partições, retenção e confirmação por réplica atenderia ao mesmo papel na camada de análise e processamento, mas trocaria o do núcleo apenas se o broker também fosse trocado.
 
 \begin{table}[!htbp]
 \centering
@@ -81,7 +83,7 @@ Retenção do tópico de mensagens não processadas & 7 dias, com alerta operaci
 
 DA4 exige um banco geográfico para o estado corrente e um banco temporal para o histórico, operados pelo próprio núcleo. A implementação usa PostgreSQL com PostGIS \cite{obe2021postgis} e TimescaleDB \cite{timescale2025docs}, escolha corroborada empiricamente \cite{john2023application,rudakov2023comparison,simanjuntak2022multiple} e que coincide com a persistência que o Stellio já opera, o que dispensa uma réplica do contexto em base própria. Os dois papéis ficam no mesmo motor porque o TimescaleDB e o PostGIS são extensões do PostgreSQL, mas continuam separados na arquitetura: outro banco geográfico ou outro banco de séries temporais ocuparia o mesmo lugar, desde que o broker o suportasse.
 
-A trilha de auditoria de RF9 fica numa instância PostgreSQL própria da camada de orquestração, com a mesma imagem com TimescaleDB já usada na pilha, mas com volume, papel de acesso e cópia de segurança separados. Os bancos do Stellio foram descartados por dois motivos: as migrações de esquema e as atualizações de versão. Cada serviço do broker aplica as próprias migrações ao seu banco \cite{stellio2026repo}, e tabelas desta camada ficariam sob uma ferramenta de migração de terceiros. As atualizações de versão maior documentadas incluem remover o volume do banco \cite{stellio2025docs}, e um registro de auditoria não pode ficar num volume previsto para remoção. A parte variável dos registros cabe numa coluna JSON do PostgreSQL.
+A trilha de auditoria de RF9 fica numa instância PostgreSQL própria da camada de análise e processamento, com a mesma imagem com TimescaleDB já usada na pilha, mas com volume, papel de acesso e cópia de segurança separados. Os bancos do Stellio foram descartados por dois motivos: as migrações de esquema e as atualizações de versão. Cada serviço do broker aplica as próprias migrações ao seu banco \cite{stellio2026repo}, e tabelas desta camada ficariam sob uma ferramenta de migração de terceiros. As atualizações de versão maior documentadas incluem remover o volume do banco \cite{stellio2025docs}, e um registro de auditoria não pode ficar num volume previsto para remoção. A parte variável dos registros cabe numa coluna JSON do PostgreSQL.
 
 A trilha ocupa duas tabelas particionadas por tempo, que o TimescaleDB chama de hipertabelas, esboçadas na Listagem \ref{lst:trilha}. São duas, com esquema comum, acrescido em \texttt{trilha\_decisao} das colunas de tipo, regra e decisão, porque a política de retenção do TimescaleDB descarta blocos inteiros por tempo, e não linhas por critério, e os dois prazos da Seção \ref{sec:governanca} exigem tabelas distintas. As colunas guardam referências, e não valores. O encadeamento por resumo criptográfico, previsto no projeto e ainda não exercitado, será próprio de cada tabela e usará a função \texttt{digest} da extensão \texttt{pgcrypto} ou a função nativa \texttt{sha256}; o descarte de blocos pela retenção exigirá registrar o novo início de cada cadeia.
 
@@ -120,7 +122,7 @@ SELECT add_retention_policy('trilha_decisao',  INTERVAL '5 years');
 
 DA7 adota a autorização nativa do \textit{Context Broker}, integrada ao serviço de identidade. A rejeição do ponto de política dedicado tem, na implementação, uma medida: nos testes do próprio Stellio, chamar o serviço de busca sem passar pelo \textit{API Gateway} dele aumentou a vazão e reduziu o tempo de resposta em cerca de 20\% \cite{stellio2025docs}. O Stellio autentica por \textit{JSON Web Token} e OAuth2 e recebe do Keycloak os usuários, grupos e clientes. O Keycloak \cite{keycloak2025} vem da escolha do broker, porque é o provedor com que essa autorização foi validada, e outros provedores OpenID Connect não foram comparados.
 
-As permissões do Stellio valem para uma entidade inteira, um tipo ou um escopo, com as ações de leitura, escrita, administração e propriedade \cite{stellio2025docs}. Essa granularidade explica a entidade \texttt{AccessibilityProfile} de DA7. O Stellio registra quem escreveu cada instância de atributo, mas não as leituras, a finalidade declarada nem a decisão \cite{stellio2025docs}, e por isso a trilha de RF9 é gravada pela camada de orquestração (Seção \ref{sec:impl-persistencia}).
+As permissões do Stellio valem para uma entidade inteira, um tipo ou um escopo, com as ações de leitura, escrita, administração e propriedade \cite{stellio2025docs}. Essa granularidade explica a entidade \texttt{AccessibilityProfile} de DA7. O Stellio registra quem escreveu cada instância de atributo, mas não as leituras, a finalidade declarada nem a decisão \cite{stellio2025docs}, e por isso a trilha de RF9 é gravada pela camada de análise e processamento (Seção \ref{sec:impl-persistencia}).
 
 Às consequências de DA7 a implementação acrescenta uma: o canal Kafka de telemetria do Stellio, que não autentica \cite{stellio2025docs}, fica, por decisão de projeto, restrito à rede interna e a fontes de telemetria confiáveis, porque escritas por ele não carregam a identidade de um \textit{token} e escapam das permissões e da trilha temporal do broker.
 
@@ -211,11 +213,6 @@ O atributo \texttt{location} é uma \texttt{GeoProperty} que guarda a posição 
 \end{lstlisting}
 \end{minipage}\par\medskip
 
-\section{Componentes da Camada de Orquestração}
-\label{sec:impl-orquestracao}
-
-O \textit{API Gateway}, o Motor de Perfilamento e o \textit{Emergency Notification System} da Seção \ref{sec:orquestracao} são a parte a codificar neste trabalho, e nenhum deles está implementado no momento desta qualificação. Os três se acoplam ao Stellio só pela interface NGSI-LD, por assinatura e consulta, e usam o Kafka apenas para os tópicos próprios da camada (Seção \ref{sec:impl-barramento}). A codificação dos três vem depois do primeiro ciclo, que verifica o núcleo de que eles dependem.
-
 \section{Ambiente e Estratégia de Implantação}
 \label{sec:ambiente}
 
@@ -235,9 +232,9 @@ Stellio \textit{search-service} & Núcleo semântico & APIs de contexto e tempor
 Stellio \textit{subscription-service} & Núcleo semântico & Avaliação de assinaturas declarativas e disparo de notificações. \\
 Apache Kafka & Núcleo semântico & Barramento interno do broker; registro das operações sobre o contexto, ordenado dentro de cada partição. \\
 PostgreSQL com PostGIS e TimescaleDB & Persistência & Um contêiner com dois bancos: o de busca, com estado corrente georreferenciado e histórico de atributos, e o do serviço de assinaturas. \\
-PostgreSQL da trilha de auditoria & Orquestração & Instância própria, com volume e papel de acesso separados; duas hipertabelas da trilha de RF9 (DA7). \\
-Tópicos da camada de orquestração & Orquestração & Entrada das notificações recebidas e tópico de mensagens não processadas, separados dos tópicos internos do broker. \\
-Serviço assinante de teste & Orquestração & Receptor de notificações para verificação do fluxo assíncrono. \\
+PostgreSQL da trilha de auditoria & Análise e processamento & Instância própria, com volume e papel de acesso separados; duas hipertabelas da trilha de RF9 (DA7). \\
+Tópicos da camada de análise e processamento & Análise e processamento & Entrada das notificações recebidas e tópico de mensagens não processadas, separados dos tópicos internos do broker. \\
+Serviço assinante de teste & Análise e processamento & Receptor de notificações para verificação do fluxo assíncrono. \\
 \bottomrule
 \end{tabularx}
 \legend{Fonte: elaborada pelo autor.}
@@ -283,7 +280,7 @@ RNF8 & Especificado & Modelo apoiado em vocabulários externos versionados. \\
 \legend{Fonte: elaborada pelo autor.}
 \end{table}
 
-Duas verificações do primeiro ciclo condicionam a continuidade da pesquisa e por isso foram colocadas à frente das demais. A primeira é a de que o registro de mudanças de contexto do broker adotado sustenta a integração por assinatura declarativa sem instrumentação adicional: dela depende toda a camada de orquestração, e, se falhar, a arquitetura exigirá reformulação estrutural, com captura de mudança de dados ou consulta periódica, ambas incompatíveis com RNF1. A segunda é a de que a travessia de relacionamentos opera sobre o modelo proposto, o que sustenta a derivação dos destinatários sem recurso a consultas específicas de domínio. Os obstáculos de inicialização descritos na Seção \ref{sec:plano-ciclo} serão documentados no repositório do projeto. Esse tipo de conhecimento operacional raramente aparece na literatura, e quem tenta reproduzir arquiteturas semelhantes paga caro para redescobri-lo.
+Duas verificações do primeiro ciclo condicionam a continuidade da pesquisa e por isso foram colocadas à frente das demais. A primeira é a de que o registro de mudanças de contexto do broker adotado sustenta a integração por assinatura declarativa sem instrumentação adicional: dela dependem todos os componentes de hiperpersonalização, e, se falhar, a arquitetura exigirá reformulação estrutural, com captura de mudança de dados ou consulta periódica, ambas incompatíveis com RNF1. A segunda é a de que a travessia de relacionamentos opera sobre o modelo proposto, o que sustenta a derivação dos destinatários sem recurso a consultas específicas de domínio. Os obstáculos de inicialização descritos na Seção \ref{sec:plano-ciclo} serão documentados no repositório do projeto. Esse tipo de conhecimento operacional raramente aparece na literatura, e quem tenta reproduzir arquiteturas semelhantes paga caro para redescobri-lo.
 
 \section{Considerações do Capítulo}
 \label{sec:consideracoes-impl}
