@@ -1,7 +1,7 @@
 \chapter{Arquitetura Proposta}
 \label{cap:arquitetura}
 
-Este capítulo descreve a arquitetura de \textit{backend} proposta, do geral para o específico. Parte da visão geral e das cinco camadas, descreve os componentes da camada de orquestração, apresenta os requisitos que a arquitetura atende, com a lacuna que origina cada um, e registra as decisões arquiteturais. Em seguida, apresenta o modelo de informação, os mecanismos de governança e o cenário de referência, e fecha com as considerações do capítulo. Os componentes são descritos pela função que cumprem, e não pela tecnologia que os realiza.
+Este capítulo descreve a arquitetura de \textit{backend} proposta, partindo de uma visão geral em cinco camadas até o detalhamento dos componentes de cada uma delas. Em seguida, apresenta os requisitos atendidos, relaciona cada um à lacuna que o originou e registra as decisões arquiteturais que orientam a solução. Na sequência, expõe o modelo de informação, os mecanismos de governança e o cenário de referência, e encerra com as considerações finais. Ao longo do texto, os componentes são caracterizados pela função que desempenham, e não pela tecnologia empregada para implementá-los.
 
 \section{Visão Geral e Princípios de Projeto}
 \label{sec:visao-geral}
@@ -22,7 +22,7 @@ A arquitetura organiza-se em cinco camadas lógicas em torno de um núcleo semâ
     \end{minipage}
 \end{figure}
 
-Cinco princípios derivados das lacunas do mapeamento governam o desenho: fonte única de verdade, integração assíncrona, separação entre representação e política, persistência especializada e componente trocável fora do contêiner que o usa. O contexto urbano tem fonte única de verdade, de modo que infraestrutura, evento e pessoa são entidades do mesmo modelo de contexto, mantidas no \textit{Context Broker}, e nenhum serviço mantém representação paralela desse estado. A integração entre o núcleo e os componentes de aplicação é assíncrona e declarativa. A representação está separada da política, com o modelo semântico descrevendo o que existe e os componentes de domínio o que fazer. A persistência é especializada por perfil de acesso. Por fim, componente que se pretenda trocável fica externo ao contêiner que o utiliza, critério que explica por que o Motor de Perfilamento e o \textit{Emergency Notification System} não residem dentro do bloco de processamento de contexto. Os requisitos citados entre parênteses ao longo do capítulo, funcionais (RF) e não funcionais (RNF), são enunciados na Seção \ref{sec:requisitos}.
+Cinco princípios derivados das lacunas do mapeamento governam o desenho: fonte única de verdade, integração assíncrona, separação entre representação e política, persistência especializada e componente trocável fora do contêiner que o usa. O contexto urbano tem uma única fonte de verdade, de modo que infraestrutura, evento e pessoa são entidades do mesmo modelo de contexto, mantidas no \textit{Context Broker}, e nenhum serviço mantém uma representação paralela desse estado. A integração entre o núcleo e os componentes de aplicação é assíncrona e declarativa. A representação está separada da política, com o modelo semântico descrevendo o que existe e os componentes de domínio definindo o que fazer. A persistência é especializada por perfil de acesso. Por fim, o componente que se pretenda trocável fica externo ao contêiner que o utiliza, critério que explica por que o Motor de Perfilamento e o \textit{Emergency Notification System} não residem dentro do bloco de processamento de contexto. Os requisitos citados entre parênteses ao longo do capítulo, funcionais (RF) e não funcionais (RNF), são enunciados na Seção \ref{sec:requisitos}.
 
 \section{Camadas Lógicas}
 \label{sec:camadas}
@@ -122,7 +122,7 @@ Adota-se, portanto, um modelo de contexto em dados ligados, com interface de con
 \subsection{Context Broker (DA2)}
 \label{sec:da2}
 
-Adotado o modelo, resta definir o que se exige do componente que o mantém. O pré-requisito é oferecer os recursos de DA1, e quatro critérios da Seção \ref{sec:requisitos} orientam a exigência: o registro durável das mudanças (RF3, RNF2), a escalabilidade por serviço (RNF3, estendida por raciocínio de projeto aos serviços internos do \textit{Context Broker}), a autenticação e a autorização nativas (RF9) e a latência fim a fim (RNF1), da qual o \textit{Context Broker} responde por uma parcela. Um quinto critério é de projeto: a coerência da persistência com DA4.
+Com o modelo de informação adotado em DA1, resta definir o que se exige do componente que o mantém. O pré-requisito é oferecer os recursos de DA1, e quatro critérios da Seção \ref{sec:requisitos} orientam a exigência: o registro durável das mudanças (RF3, RNF2), a escalabilidade por serviço (RNF3, estendida por raciocínio de projeto aos serviços internos do \textit{Context Broker}), a autenticação e a autorização nativas (RF9) e a latência fim a fim (RNF1), da qual o \textit{Context Broker} responde por uma parcela. Um quinto critério é de projeto: a coerência da persistência com DA4.
 
 Adota-se um \textit{Context Broker} que implemente o modelo de DA1, organizado em serviços ligados por um barramento interno de eventos, distribuível entre nós, com autorização nativa integrada ao serviço de identidade e registro de fontes de contexto, recurso de que DA5 depende. Por raciocínio de projeto, o registro durável e a escalabilidade prevalecem sobre a latência quando os critérios se opõem, porque um alerta perdido custa mais do que centenas de milissegundos. Pela mesma razão, o \textit{Context Broker} deve rejeitar escritas quando o barramento estiver indisponível, e não aceitá-las sem registrar o evento. A consequência aceita é uma pilha mais pesada do que a de um processo único e a dependência do barramento para a ingestão. A comparação das implementações candidatas está na Seção \ref{sec:fiware}.
 
@@ -197,7 +197,7 @@ O terceiro mecanismo fica na camada de orquestração. O ponto de recebimento da
 
 As restrições de acessibilidade são dado de saúde, qualificado como sensível pela Lei Geral de Proteção de Dados Pessoais \cite{brasil2018lgpd}, e RF9 exige condicionar o acesso a atributos de perfil à autorização do núcleo, integrada ao serviço de identidade, com trilha de auditoria da finalidade declarada e da decisão tomada. RNF5 e a lacuna L4 reforçam a exigência.
 
-Três alternativas foram consideradas: autorizar só no \textit{API Gateway} agregador, pôr um ponto de aplicação de política à frente do \textit{Context Broker} e usar a autorização nativa do \textit{Context Broker}, integrada ao serviço de identidade. Autorizar só no \textit{API Gateway} deixaria o núcleo aberto a quem chegasse a ele por outro caminho. O ponto de política acrescentaria um intermediário à rota de RNF1, com custo em latência e vazão. Por raciocínio de projeto, a autorização nativa evita os dois problemas e foi adotada. Também por decisão de projeto, o \textit{API Gateway} repassa ao bloco de gestores o \textit{token} do usuário, e o bloco o apresenta ao \textit{Context Broker}, de modo que a autorização nativa vale também para as consultas que chegam por esse caminho.
+A autorização pode ficar em três lugares: no \textit{API Gateway} agregador, num ponto de aplicação de política à frente do \textit{Context Broker} ou no próprio \textit{Context Broker}. No \textit{API Gateway}, cada pedido seria verificado antes de ser repassado, mas o núcleo ficaria aberto a quem chegasse a ele por outro caminho. O ponto de aplicação de política, um intermediário que examina cada requisição antes de entregá-la ao \textit{Context Broker}, protegeria o núcleo, mas acrescentaria um salto à rota de RNF1, com custo em latência e vazão. A autorização nativa do \textit{Context Broker}, integrada ao serviço de identidade, verifica o pedido no próprio núcleo, sem intermediário, e foi adotada por raciocínio de projeto, porque evita os dois problemas. Também por decisão de projeto, o \textit{API Gateway} repassa ao bloco de gestores o \textit{token} do usuário, e o bloco o apresenta ao \textit{Context Broker}, de modo que a autorização nativa vale também para as consultas que chegam por esse caminho.
 
 {\setlength{\emergencystretch}{3em}%
 Quando a autorização nativa age sobre a entidade inteira, o tipo ou o escopo, como na implementação adotada, ela não alcança o controle por atributo que RF9 pede: quem pudesse ler a entidade \texttt{UserProfile} leria também \texttt{accessibilityConstraint}. Por isso as restrições de acessibilidade ficam numa entidade de tipo próprio, \texttt{AccessibilityProfile}, ligada ao perfil e protegida por permissão sobre o tipo. O Motor de Perfilamento e o \textit{Emergency Notification System} a leem por papel, e os demais consumidores não. A auditoria de RF9 exige registrar as leituras, a finalidade declarada e a decisão, e por isso a trilha é gravada pela camada de orquestração, e não pelo \textit{Context Broker}.\par}
@@ -233,32 +233,6 @@ A soberania sobre dado de outra organização entra por um caminho que já exist
 O conector fica especificado, mas não é instanciado nesta etapa, porque depende de participação institucional, da qual vêm a certificação do componente e a adesão a um esquema de confiança. O trabalho fixa a posição e o contrato do conector, em linha com a convergência entre gêmeos digitais e espaços de dados descrita por \citeonline{uslander2022symbiotic}. Quando ele for instanciado, a sobrecarga de desempenho que, segundo \citeonline{galij2025evaluating}, os mecanismos de soberania introduzem terá de ser medida à parte, porque compete com o orçamento de latência de RNF1.
 
 Por fim, a personalização tem um limite que vem da lacuna L4: ela pode mudar a forma do alerta, o canal, a linguagem e a rota sugerida, mas nunca a decisão de entregá-lo. Do contrário, adaptar o alerta ao perfil viraria omitir informação de segurança.
-
-\section{Cenário de Referência: Resposta a Incêndio com Evacuação Assistida}
-\label{sec:cenario}
-
-O comportamento da arquitetura é ilustrado pelo incêndio do cenário motivacional da Seção \ref{sec:cenario-motivacional}, que atravessa os domínios de segurança pública e mobilidade e está formalizado na Figura \ref{fig:atividades}.
-
-\begin{figure}[H]
-	\centering
-	\begin{minipage}{\textwidth}
-		\caption{Fluxo do cenário de incêndio com evacuação assistida}
-		\label{fig:atividades}
-		\centering
-		\vspace{0.4em}
-		\includegraphics[width=\linewidth]{Imagens/fig_atividades.png}
-		\par
-		\raggedright
-		\footnotesize
-		\legend{Fonte: elaborada pelo autor.}
-	\end{minipage}
-\end{figure}
-
-O sensor de fumaça do edifício de Dona Maria detecta concentração acima do limiar e reporta a leitura ao agente de dispositivo, que a normaliza para o modelo de contexto e a submete ao \textit{Context Broker}. Validada e persistida a atualização, o \textit{Emergency Classifier} recebe a mudança por assinatura e, confirmado o padrão de incêndio, cria a entidade \texttt{Alert} com severidade elevada e relacionamento \texttt{refersTo} apontando para a edificação.
-
-A criação do alerta satisfaz a assinatura do \textit{Emergency Dispatcher}, que deriva o conjunto afetado combinando a travessia \texttt{Alert}, \texttt{Building}, \texttt{UserProfile} com a consulta geoespacial por raio de impacto, e acrescenta os atuantes pela competência dentro do raio de acionamento. Dona Maria e seu João entram pelo primeiro caminho, porque seus perfis estão vinculados à edificação; Pedro, que mora no prédio ao lado, entra como atuante, dentro do raio de acionamento. Para cada pessoa do conjunto, o despacho obtém do Motor de Perfilamento o tratamento devido, avaliado contra o escopo de consentimento declarado para a finalidade de resposta a emergência.
-
-As regras são então avaliadas perfil a perfil. Para um morador sem restrição declarada, a resposta é o alerta com a rota de saída mais curta pelo canal padrão. Para Dona Maria, que usa cadeira de rodas, o cálculo de rota é restrito a segmentos acessíveis e produz itinerário distinto, possivelmente mais longo, porém transitável, e a notificação segue pelo canal sonoro-tátil declarado como preferencial. Para quem declarou condição respiratória ou pertence à faixa etária idosa, o despacho antecipa o envio na fila e a rota prioriza a saída de menor percurso, porque a exposição à fumaça pesa mais nesses casos. \citeonline{deng2022semantic} demonstraram a viabilidade de roteamento sensível às condições do ocupante. O mesmo mecanismo separa também por competência. Seu João e Pedro, brigadistas cuja habilitação foi verificada junto à instituição que a emitiu, recebem instrução de atuação em lugar de instrução de saída, e a instrução chega a cada um ajustada ao seu perfil, como a faixa etária de seu João. A diferença importa porque competência que a própria pessoa declara não basta para encarregá-la de resposta a incêndio, e o relacionamento \texttt{providedBy} permite exigir origem institucional nesse caso específico. Ana, na central, recebe no painel de gestão a visão agregada da ocorrência. O mesmo evento urbano produz, portanto, respostas distintas, todas derivadas de atributos que já estão integrados ao grafo da cidade. O \textit{API Gateway} entrega o \textit{payload} à aplicação de cada morador e ao painel de gestão, e a trilha de auditoria registra, por perfil notificado, a regra aplicada e a decisão de autorização que liberou o acesso ao perfil de acessibilidade.
 
 \section{Considerações do Capítulo}
 \label{sec:consideracoes-arq}

@@ -1,12 +1,39 @@
-\chapter{Plano de Validação, Considerações e Cronograma}
+\chapter{Plano de Validação da Arquitetura, Considerações e Cronograma}
 \label{cap:avaliacao}
+
+\section{Implementação do Cenário de Referência: Resposta a Incêndio com Evacuação Hiperpersonalizada}
+\label{sec:cenario}
+
+O comportamento da arquitetura é ilustrado pelo incêndio do cenário motivacional da Seção \ref{sec:cenario-motivacional}, que atravessa os domínios de segurança pública e mobilidade e está formalizado na Figura \ref{fig:atividades}.
+
+\begin{figure}[H]
+	\centering
+	\begin{minipage}{\textwidth}
+		\caption{Fluxo do cenário de incêndio com evacuação assistida}
+		\label{fig:atividades}
+		\centering
+		\vspace{0.4em}
+		\includegraphics[width=\linewidth]{Imagens/fig_atividades.png}
+		\par
+		\raggedright
+		\footnotesize
+		\legend{Fonte: elaborada pelo autor.}
+	\end{minipage}
+\end{figure}
+
+O sensor de fumaça do edifício de Dona Maria detecta concentração acima do limiar e reporta a leitura ao agente de dispositivo, que a normaliza para o modelo de contexto e a submete ao \textit{Context Broker}. Validada e persistida a atualização, o \textit{Emergency Classifier} recebe a mudança por assinatura e, confirmado o padrão de incêndio, cria a entidade \texttt{Alert} com severidade elevada e relacionamento \texttt{refersTo} apontando para a edificação.
+
+A criação do alerta satisfaz a assinatura do \textit{Emergency Dispatcher}, que deriva o conjunto afetado combinando a travessia \texttt{Alert}, \texttt{Building}, \texttt{UserProfile} com a consulta geoespacial por raio de impacto, e acrescenta os atuantes pela competência dentro do raio de acionamento. Dona Maria e seu João entram pelo primeiro caminho, porque seus perfis estão vinculados à edificação; Pedro, que mora no prédio ao lado, entra como atuante, dentro do raio de acionamento. Para cada pessoa do conjunto, o despacho obtém do Motor de Perfilamento o tratamento devido, avaliado contra o escopo de consentimento declarado para a finalidade de resposta a emergência.
+
+As regras são então avaliadas perfil a perfil. Para um morador sem restrição declarada, a resposta é o alerta com a rota de saída mais curta pelo canal padrão. Para Dona Maria, que usa cadeira de rodas, o cálculo de rota é restrito a segmentos acessíveis e produz itinerário distinto, possivelmente mais longo, porém transitável, e a notificação segue pelo canal sonoro-tátil declarado como preferencial. Para quem declarou condição respiratória ou pertence à faixa etária idosa, o despacho antecipa o envio na fila e a rota prioriza a saída de menor percurso, porque a exposição à fumaça pesa mais nesses casos. \citeonline{deng2022semantic} demonstraram a viabilidade de roteamento sensível às condições do ocupante. O mesmo mecanismo separa também por competência. Seu João e Pedro, brigadistas cuja habilitação foi verificada junto à instituição que a emitiu, recebem instrução de atuação em lugar de instrução de saída, e a instrução chega a cada um ajustada ao seu perfil, como a faixa etária de seu João. A diferença importa porque competência que a própria pessoa declara não basta para encarregá-la de resposta a incêndio, e o relacionamento \texttt{providedBy} permite exigir origem institucional nesse caso específico. Ana, na central, recebe no painel de gestão a visão agregada da ocorrência. O mesmo evento urbano produz, portanto, respostas distintas, todas derivadas de atributos que já estão integrados ao grafo da cidade. O \textit{API Gateway} entrega o \textit{payload} à aplicação de cada morador e ao painel de gestão, e a trilha de auditoria registra, por perfil notificado, a regra aplicada e a decisão de autorização que liberou o acesso ao perfil de acessibilidade.
+
+\section{Plano de Validação da Arquitetura}
+
 
 % Seções do plano de validação e das considerações: a escrever na próxima rodada (Frente 3).
 
-\section{Cronograma}
+\section{Considerações e Cronograma}
 \label{cap:cronograma}
-\label{sec:cronograma}
-
 
 O cronograma preliminar apresenta as atividades ainda previstas para este trabalho, em correspondência com os objetivos específicos e com as etapas da metodologia. A fundamentação teórica já foi desenvolvida e, por isso, não figura entre as atividades futuras; eventuais ajustes textuais poderão ocorrer durante a consolidação do mestrado. Permanecem previstas a revisão da literatura, a definição do caso de uso, a seleção das tecnologias, o projeto e a implementação da solução, o planejamento e a execução dos experimentos, e a revisão final do texto.
 \todo[inline]{Revisar e atualizar esse texto...}
